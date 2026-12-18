@@ -1,0 +1,9 @@
+{
+ "_catatan": "Contoh. Salin jadi limits.json lalu isi modal awalmu (limits.json tidak di-commit). Tetapkan batas ini sebelum mulai trading dan jangan dilonggarkan saat sedang rugi.",
+ "start_capital_idr": 10000000,
+ "max_drawdown_pct": 10,
+ "system_check_min_trades": 30,
+ "system_check_min_avg_r": 0,
+ "resume_min_paper_trades": 20,
+ "resume_min_avg_r": 0
+}

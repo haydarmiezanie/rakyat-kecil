@@ -1,0 +1,4 @@
+- Jangan menghitung harga, lot, P&L, atau R/R sendiri; ambil dari output `analyze.py` atau `plan.py`.
+- Untuk mengubah level entry, SL, atau TP, jalankan `plan.py`.
+- Anggap berita lebih dari 7 hari basi untuk daily, dan 30 hari untuk monthly, kecuali masih relevan.
+- Setiap klaim berita harus disertai sumber (link) dan tanggalnya.

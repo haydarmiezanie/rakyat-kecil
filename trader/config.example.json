@@ -1,0 +1,50 @@
+{
+  "_note": "Contoh. Salin jadi config.json lalu ubah sesuai profil kamu (config.json tidak di-commit). Semua angka persen ditulis dalam persen (1.0 = 1%).",
+  "capital_idr": 10000000,
+  "risk_per_trade_pct": 1.0,
+  "max_position_pct": 30,
+  "min_risk_reward": 1.3,
+  "fees": {
+    "_note": "Fee broker bervariasi. Cek di aplikasi broker kamu. Fee jual sudah termasuk PPh final 0.1%.",
+    "buy_pct": 0.1513,
+    "sell_pct": 0.2513
+  },
+  "min_price": 100,
+  "min_avg_value_idr": {
+    "daily": 10000000000,
+    "weekly": 5000000000,
+    "monthly": 3000000000
+  },
+  "modes": {
+    "daily": {
+      "horizon_days": 1,
+      "entry_valid_days": 1,
+      "weight_technical": 0.8,
+      "weight_fundamental": 0.2,
+      "entry_atr_below": 0.5,
+      "sl_atr": 0.8,
+      "tp1_atr": 1.6,
+      "tp2_atr": 2.5
+    },
+    "weekly": {
+      "horizon_days": 5,
+      "entry_valid_days": 2,
+      "weight_technical": 0.6,
+      "weight_fundamental": 0.4,
+      "entry_atr_below": 0.75,
+      "sl_atr": 1.5,
+      "tp1_atr": 3.0,
+      "tp2_atr": 4.5
+    },
+    "monthly": {
+      "horizon_days": 20,
+      "entry_valid_days": 5,
+      "weight_technical": 0.35,
+      "weight_fundamental": 0.65,
+      "entry_atr_below": 1.0,
+      "sl_atr": 2.5,
+      "tp1_atr": 5.0,
+      "tp2_atr": 8.0
+    }
+  }
+}

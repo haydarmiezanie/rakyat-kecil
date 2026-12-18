@@ -1,0 +1,20 @@
+# Data trading pribadi (jurnal, run, pick, status batas): tidak di-commit
+data/**
+!data/**/
+!data/**/.gitkeep
+
+# Pengaturan pribadi; yang di-commit hanya *.example.json
+trader/config.json
+trader/limits.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Lain-lain
+.env
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

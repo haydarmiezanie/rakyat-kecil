@@ -1,0 +1,136 @@
+# Daftar saham yang di-screen. Satu kode per baris, tanpa .JK.
+# Isi awal: saham-saham likuid (kurang lebih anggota LQ45/IDX80/Kompas100).
+# Silakan tambah/hapus. Kode yang tidak ada datanya akan otomatis dilewati.
+
+# Bank & keuangan
+BBCA
+BBRI
+BMRI
+BBNI
+BRIS
+BBTN
+ARTO
+BNGA
+NISP
+BDMN
+BFIN
+# Telko & infra digital
+TLKM
+ISAT
+EXCL
+TOWR
+MTEL
+TBIG
+# Otomotif & konglomerasi
+ASII
+UNTR
+AUTO
+# Konsumer & ritel
+ICBP
+INDF
+UNVR
+MYOR
+KLBF
+SIDO
+CPIN
+JPFA
+AMRT
+MIDI
+ACES
+MAPI
+MAPA
+ERAA
+HMSP
+GGRM
+ULTJ
+CMRY
+# Batu bara
+ADRO
+AADI
+PTBA
+ITMG
+HRUM
+INDY
+BUMI
+DEWA
+DOID
+# Logam & tambang
+ANTM
+INCO
+MDKA
+TINS
+NCKL
+MBMA
+AMMN
+BRMS
+PSAB
+# Energi & migas
+MEDC
+PGAS
+ELSA
+AKRA
+ENRG
+RAJA
+PGEO
+BREN
+CUAN
+# Petrokimia & industri dasar
+TPIA
+BRPT
+ESSA
+SMGR
+INTP
+INKP
+TKIM
+# Properti & konstruksi
+CTRA
+BSDE
+PWON
+SMRA
+PANI
+DMAS
+JSMR
+# Kesehatan
+HEAL
+MIKA
+SILO
+# Media & teknologi
+SCMA
+MNCN
+EMTK
+BUKA
+GOTO
+# Perkebunan
+AALI
+LSIP
+DSNG
+TAPG
+SSMS
+# Lainnya
+AVIA
+SMSM
+SRTG
+# Saham likuid harga rendah (ditambahkan untuk modal kecil)
+PTPP
+WIKA
+ADHI
+LPKR
+KIJA
+SSIA
+BJBR
+BJTM
+BKSL
+BIPI
+WIFI
+KPIG
+ASRI
+MPPA
+DILD
+APLN
+BEST
+IMAS
+TOBA
+NIKL
+MAIN
+SIMP
+KRAS
