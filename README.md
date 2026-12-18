@@ -52,3 +52,8 @@ Detail aturan ada di `trader/WORKFLOW.md`.
   dihitung rugi (konservatif). Exit hanya di TP1.
 - Berita bergantung pada hasil web search; sering tidak ada berita spesifik emiten.
 - Analisis otomatis, bukan nasihat investasi.
+
+## Lisensi
+
+[MIT](LICENSE): bebas dipakai, diubah, dan dibagikan ulang, asal file lisensi tetap disertakan.
+Tanpa jaminan apa pun; risiko trading sepenuhnya ada di pemakai.
