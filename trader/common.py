@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import math
 import sys
+from datetime import datetime, time
 from pathlib import Path
 
 import numpy as np
@@ -90,8 +91,17 @@ def atr(df: pd.DataFrame, n: int = 14) -> pd.Series:
     return tr.ewm(alpha=1 / n, adjust=False).mean()
 
 
-def technicals(df: pd.DataFrame) -> dict | None:
-    """Compute indicator snapshot for the last bar. df has Open/High/Low/Close/Volume."""
+VOL_SHORT_DAYS = 5    # periode volume pendek (Gervais, Kaniel & Mingelgrin 2001: 1 hari atau 1 minggu)
+VOL_REF_DAYS = 50     # periode acuan sebelum periode pendek
+DATA_COMPLETE_AT = time(16, 15)  # setelah pre-closing 16:00 + jeda data; asumsi jam komputer = WIB
+
+
+def technicals(df: pd.DataFrame, now: datetime | None = None) -> dict | None:
+    """Compute indicator snapshot for the last bar. df has Open/High/Low/Close/Volume.
+
+    now: waktu analisis. Kalau candle terakhir adalah hari ini dan bursa belum selesai, candle itu
+    dianggap belum lengkap dan tidak dipakai untuk rasio volume 5 hari (volumenya masih sebagian).
+    """
     df = df.dropna(subset=["Close"])
     df = df[df["Volume"] > 0]
     if len(df) < 60:
@@ -106,6 +116,7 @@ def technicals(df: pd.DataFrame) -> dict | None:
     value20 = (df["Close"] * df["Volume"]).rolling(20).mean()
 
     last = df.index[-1]
+    partial = now is not None and last.date() == now.date() and now.time() < DATA_COMPLETE_AT
     close = float(c.iloc[-1])
     out = {
         "date": str(last.date()),
@@ -124,6 +135,7 @@ def technicals(df: pd.DataFrame) -> dict | None:
         "atr_pct": float(a.iloc[-1] / close * 100),
         "volume": float(df["Volume"].iloc[-1]),
         "volume_ratio": float(df["Volume"].iloc[-1] / vol20.iloc[-1]) if vol20.iloc[-1] else 0.0,
+        **volume_ratio_5d(df["Volume"], partial),
         "avg_value_20d_idr": float(value20.iloc[-1]),
         "high_20d": float(df["High"].iloc[-21:-1].max()),
         "low_20d": float(df["Low"].iloc[-21:-1].min()),
@@ -132,6 +144,21 @@ def technicals(df: pd.DataFrame) -> dict | None:
     }
     out["dist_ma20_pct"] = (close / out["ma20"] - 1) * 100
     return out
+
+
+def volume_ratio_5d(volume: pd.Series, last_bar_partial: bool = False) -> dict:
+    """Rata-rata volume 5 hari terakhir dibanding rata-rata 50 hari sebelumnya.
+
+    Candle yang belum lengkap (intraday) dibuang, jadi 5 hari = 5 candle lengkap terakhir.
+    """
+    v = volume.iloc[:-1] if last_bar_partial else volume
+    short = v.iloc[-VOL_SHORT_DAYS:]
+    ref = v.iloc[-(VOL_SHORT_DAYS + VOL_REF_DAYS):-VOL_SHORT_DAYS]
+    ok = len(short) == VOL_SHORT_DAYS and len(ref) >= VOL_REF_DAYS * 0.8 and ref.mean() > 0
+    return {
+        "volume_ratio_5d": float(short.mean() / ref.mean()) if ok else None,
+        "volume_last_bar_partial": bool(last_bar_partial),
+    }
 
 
 def technical_score(t: dict) -> tuple[float, list[str]]:
@@ -162,11 +189,12 @@ def technical_score(t: dict) -> tuple[float, list[str]]:
     if t["macd_hist"] > t["macd_hist_prev"]:
         s += 7; why.append("momentum MACD naik")
     # Volume & breakout (max 25)
-    vr = t["volume_ratio"]
-    if vr >= 2:
-        s += 12; why.append(f"volume {vr:.1f}x rata-rata")
-    elif vr >= 1.3:
-        s += 7; why.append(f"volume {vr:.1f}x rata-rata")
+    # Volume 5 hari vs 50 hari sebelumnya (high-volume return premium; sejak workflow v3)
+    vr = t.get("volume_ratio_5d")
+    if vr is not None and vr >= 2:
+        s += 12; why.append(f"volume 5 hari {vr:.1f}x rata-rata 50 hari")
+    elif vr is not None and vr >= 1.3:
+        s += 7; why.append(f"volume 5 hari {vr:.1f}x rata-rata 50 hari")
     if close >= t["high_20d"]:
         s += 13; why.append("breakout high 20 hari")
     elif close >= t["high_20d"] * 0.97:

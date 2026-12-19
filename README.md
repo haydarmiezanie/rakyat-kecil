@@ -22,6 +22,15 @@ Rekomendasi saham berbasis teknikal + fundamental + berita, dipanggil lewat slas
 
 Detail aturan ada di `trader/WORKFLOW.md`.
 
+## Uji historis
+
+`python trader/backtest_volume.py [--years 3] [--per-year]` membandingkan sinyal volume lama
+(1 hari vs 20 hari) dan baru (5 hari vs 50 hari sebelumnya) terhadap return 5 dan 20 hari bursa
+berikutnya, setelah fee dan dibanding rata-rata semua saham. Hasil Des 2023 – Des 2026: ukuran baru
+sedikit lebih baik secara rata-rata, tapi belum signifikan secara statistik, berubah-ubah tergantung
+minggu mulai sampel, dan kalah di 2026. Untuk horizon 5 hari keduanya hampir tidak memprediksi apa pun.
+Backtest bisa membuang ide jelek, tapi tidak membuktikan ide bagus.
+
 ## Mulai
 
 1. `pip install yfinance pandas numpy` (Python 3.11).

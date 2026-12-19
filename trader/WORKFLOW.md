@@ -10,7 +10,9 @@ karena hasil versi lama tidak bisa dicampur dengan versi baru.
 - v2: satu harga antre `order_price`, kutipan berita + link + tanggal disimpan di jurnal
   (tidak ada pick yang tercatat di versi ini)
 - v3: risk per trade 2,5% (sebelumnya 5%, supaya batas berhenti 10% tidak kena hanya karena
-  2 kali SL), cek kalender event di periode pegang, tanda bahaya laporan keuangan (`fin_flags`)
+  2 kali SL), cek kalender event di periode pegang, tanda bahaya laporan keuangan (`fin_flags`),
+  skor volume dari rata-rata 5 hari vs 50 hari sebelumnya (`volume_ratio_5d`, sebelumnya volume
+  1 hari vs 20 hari; candle hari ini yang belum selesai tidak dihitung)
 
 ## Aturan keras
 

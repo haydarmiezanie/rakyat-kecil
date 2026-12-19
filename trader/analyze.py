@@ -85,6 +85,7 @@ def main() -> None:
                       group_by="ticker", progress=False, auto_adjust=False, threads=True)
 
     # 1) Technical screen + liquidity filter
+    now = datetime.now()
     stage1, skipped = [], {"no_data": [], "illiquid": [], "low_price": [], "unaffordable": []}
     min_value = cfg["min_avg_value_idr"][args.mode]
     max_lot_cost = cfg["capital_idr"] * cfg["max_position_pct"] / 100
@@ -92,7 +93,7 @@ def main() -> None:
         sym = f"{t}.JK"
         try:
             df = raw[sym] if isinstance(raw.columns, pd.MultiIndex) else raw
-            tech = technicals(df)
+            tech = technicals(df, now)
         except Exception:  # noqa: BLE001
             tech = None
         if tech is None:
