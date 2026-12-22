@@ -3,7 +3,7 @@
 `MODE` = daily | weekly | monthly (diberikan oleh command yang memanggil file ini).
 Semua path relatif terhadap root project (folder yang berisi `trader/` dan `data/`).
 
-**Versi workflow:** v3 (sejak 2026-12-18). `journal.py add` mencatat versi ini di tiap pick.
+**Versi workflow:** v4 (sejak 2026-12-21). `journal.py add` mencatat versi ini di tiap pick.
 Naikkan versi (v3, v4, ...) setiap kali aturan seleksi, skala skor, atau `config.json` berubah,
 karena hasil versi lama tidak bisa dicampur dengan versi baru.
 - v1: pick s/d 2026-12-17 (entry di batas atas zona, tanpa kutipan berita)
@@ -13,6 +13,8 @@ karena hasil versi lama tidak bisa dicampur dengan versi baru.
   2 kali SL), cek kalender event di periode pegang, tanda bahaya laporan keuangan (`fin_flags`),
   skor volume dari rata-rata 5 hari vs 50 hari sebelumnya (`volume_ratio_5d`, sebelumnya volume
   1 hari vs 20 hari; candle hari ini yang belum selesai tidak dihitung)
+- v4: modal di `config.json` naik. Lot dan P&L Rupiah tidak sebanding dengan versi sebelumnya;
+  R masih sebanding. Aturan seleksi sama dengan v3.
 
 ## Aturan keras
 
