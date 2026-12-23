@@ -16,6 +16,10 @@ karena hasil versi lama tidak bisa dicampur dengan versi baru.
 - v4: modal di `config.json` naik. Lot dan P&L Rupiah tidak sebanding dengan versi sebelumnya;
   R masih sebanding. Aturan seleksi sama dengan v3.
 
+Aturan pencatatan (bukan versi baru, karena semua pick lama dihitung ulang dengan
+`python trader/journal.py evaluate --all`): sejak 2026-12-22 order dianggap terisi hanya kalau harga
+turun **melewati** `order_price`. Kalau harga cuma menyentuh, statusnya tidak terisi.
+
 ## Aturan keras
 
 1. **Jangan pernah menghitung angka sendiri.** Semua harga, lot, P&L, R/R berasal dari output
@@ -44,6 +48,8 @@ bahwa saldo riil belum dicek.
 - `KEPUTUSAN: PAPER SAJA` → tetap jalankan workflow dan catat ke jurnal, tapi beri label
   **📝 PAPER SAJA** di judul output, jangan hitung lot riil, dan jangan sarankan beli pakai uang riil.
 - Mode tertentu diblokir → perlakukan mode itu sebagai paper saja dengan cara yang sama.
+  Termasuk mode di `paper_until_proven` (`trader/limits.json`): paper sejak awal, sampai jurnal punya
+  cukup trade selesai dengan rata-rata R di atas batas. `limits.py` yang memutuskan, bukan penilaian sendiri.
 
 ### 1. Data kuantitatif
 ```

@@ -2,7 +2,7 @@
 
 Usage:
     python trader/journal.py add --run data/runs/2026-12-06_daily.json --picks data/picks/2026-12-06_daily.json
-    python trader/journal.py evaluate
+    python trader/journal.py evaluate [--all]     (--all: hitung ulang pick yang sudah selesai juga)
     python trader/journal.py stats
     python trader/journal.py list [--status open] [--baseline]
 
@@ -17,10 +17,11 @@ Picks file (written after news review):
 workflow_version is read from trader/WORKFLOW.md ("Versi workflow: vN") at add time.
 
 Evaluation rules (daily candles, so intraday order is unknown — conservative):
-- Filled if a candle within entry_valid_days trades at/below order_price.
+- Filled only if a candle within entry_valid_days trades BELOW order_price (since 2026-12-22).
+  Low == order_price is a touch: other orders are queued at that price, so ours may not be served.
   Fill price = min(open, order_price).
   Rows without order_price (picks up to 2026-12-15) keep the old rule: entry_high.
-- After fill: low <= stop_loss -> loss (gap below SL exits at open);
+- After fill: low <= stop_loss -> loss (gap below SL exits at open, also on the fill day);
   else high >= tp1 -> win at tp1 (gap above exits at open).
   Both in the same candle -> counted as loss.
 - No hit after horizon_days candles -> exit at that close ("expired").
@@ -63,6 +64,8 @@ PLAN_KEYS = ["entry_low", "entry_high", "entry_ref", "stop_loss", "tp1", "tp2", 
              "entry_valid_days"]
 CLOSED = {"win", "loss", "expired", "not_filled"}
 DONE = ["win", "loss", "expired"]
+RESULT_FIELDS = ["fill_date", "fill_price", "exit_date", "exit_price", "exit_reason", "pnl_idr", "pnl_pct",
+                 "r_multiple"]
 
 
 def read_rows(path: Path = JOURNAL) -> list[dict]:
@@ -177,7 +180,7 @@ def simulate(r: dict, bars: pd.DataFrame, cfg: dict) -> dict:
 
     fill_i = None
     for i in range(min(valid, len(bars))):
-        if bars["Low"].iloc[i] <= limit:
+        if bars["Low"].iloc[i] < limit:  # menyentuh saja belum tentu kebagian antrean
             fill_i = i
             break
     if fill_i is None:
@@ -190,7 +193,7 @@ def simulate(r: dict, bars: pd.DataFrame, cfg: dict) -> dict:
     for i in range(fill_i, min(last_i + 1, len(bars))):
         o, h, l = (float(bars[k].iloc[i]) for k in ["Open", "High", "Low"])
         if l <= sl:
-            exit_price, exit_reason = (o if (i > fill_i and o < sl) else sl), "stop_loss"
+            exit_price, exit_reason = min(o, sl), "stop_loss"
         elif h >= tp1:
             exit_price, exit_reason = (o if (i > fill_i and o > tp1) else tp1), "tp1"
         if exit_price is not None:
@@ -205,7 +208,7 @@ def simulate(r: dict, bars: pd.DataFrame, cfg: dict) -> dict:
     shares = lots * LOT_SIZE
     cost = fill_price * (1 + buy_fee)
     pnl = shares * (exit_price * (1 - sell_fee) - cost)
-    risk = shares * (cost - sl * (1 - sell_fee))
+    risk = shares * (limit * (1 + buy_fee) - sl * (1 - sell_fee))  # 1R = risiko rencana, dasar hitungan lot
     status = {"tp1": "win", "stop_loss": "loss"}.get(exit_reason, "expired")
     out.update({
         "status": status,
@@ -214,7 +217,7 @@ def simulate(r: dict, bars: pd.DataFrame, cfg: dict) -> dict:
         "exit_reason": exit_reason,
         "pnl_idr": round(pnl),
         "pnl_pct": round((exit_price * (1 - sell_fee) / cost - 1) * 100, 2),
-        "r_multiple": round(pnl / risk, 2) if risk > 0 else "",
+        "r_multiple": round(pnl / risk, 2),
     })
     return out
 
@@ -234,11 +237,19 @@ def evaluate_rows(rows: list[dict], raw: pd.DataFrame, cfg: dict, tag: str) -> i
         except Exception as e:  # noqa: BLE001
             print(f"[{tag}] gagal ambil data {r['ticker']}: {e}", file=sys.stderr)
             continue
-        upd = simulate(r, bars, cfg)
-        if upd.get("status") != r["status"] or upd.get("exit_date"):
-            changed += 1
-        r.update(upd)
+        before = (r["status"], r.get("fill_date"), r.get("exit_date"))
+        # Kosongkan hasil lama dulu, supaya pick yang batal terisi tidak menyimpan harga/P&L lama.
+        r.update({**dict.fromkeys(RESULT_FIELDS, ""), **simulate(r, bars, cfg)})
+        after = (r["status"], r.get("fill_date"), r.get("exit_date"))
+        if after[1:] != before[1:]:
+            r["ihsg_pct"] = ""  # periode pegang berubah, pembanding dihitung ulang
+        changed += after != before
     return changed
+
+
+def rows_to_evaluate(rows: list[dict], recheck: bool = False) -> list[dict]:
+    """Pick yang belum selesai; recheck=True untuk semua pick (dipakai setelah aturan simulasi berubah)."""
+    return [r for r in rows if recheck or r["status"] not in CLOSED]
 
 
 def ihsg_change(ihsg: pd.Series, fill_date: str, exit_date: str, cfg: dict) -> float | None:
@@ -251,13 +262,13 @@ def ihsg_change(ihsg: pd.Series, fill_date: str, exit_date: str, cfg: dict) -> f
     return round((exit_ / entry - 1) * 100, 2)
 
 
-def cmd_evaluate(_args) -> None:
+def cmd_evaluate(args) -> None:
     cfg = load_config()
     rows = read_rows()
     base_added = sync_baseline()
     base = read_rows(BASELINE)
-    pending = [r for r in rows if r["status"] not in CLOSED]
-    base_pending = [r for r in base if r["status"] not in CLOSED]
+    pending = rows_to_evaluate(rows, args.all)
+    base_pending = rows_to_evaluate(base, args.all)
     need_ihsg = [r for r in rows if r["status"] in DONE and not r.get("ihsg_pct")]
     if not (pending or base_pending or need_ihsg):
         print("[journal] tidak ada pick yang perlu dievaluasi")
@@ -409,7 +420,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("add"); a.add_argument("--run", required=True); a.add_argument("--picks", required=True)
-    sub.add_parser("evaluate")
+    e = sub.add_parser("evaluate")
+    e.add_argument("--all", action="store_true", help="hitung ulang semua pick, termasuk yang sudah selesai")
     sub.add_parser("stats")
     l = sub.add_parser("list"); l.add_argument("--status"); l.add_argument("--last", type=int, default=30)
     l.add_argument("--baseline", action="store_true", help="tampilkan baseline skor kuant, bukan jurnal")

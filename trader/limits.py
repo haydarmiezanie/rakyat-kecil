@@ -11,6 +11,7 @@ Aturan:
    Posisi yang sudah terbuka tetap mengikuti SL/TP-nya; yang dilarang adalah membuka posisi riil baru.
 2. Per mode: kalau sudah ada >= system_check_min_trades trade selesai dan rata-rata R dari
    trade terakhir sebanyak itu <= system_check_min_avg_r -> mode itu tidak boleh pakai uang riil.
+   Mode di daftar paper_until_proven (opsional) sudah diblokir sejak awal, sampai lolos cek yang sama.
 3. Status PAPER baru boleh kembali ke RIIL setelah >= resume_min_paper_trades pick yang dibuat
    setelah tanggal berhenti selesai dengan rata-rata R > resume_min_avg_r, lewat --resume.
    Modal acuan di-reset ke saldo saat itu.
@@ -91,12 +92,17 @@ def equity(cash: float, pos: dict[str, int], cfg: dict) -> tuple[float, list[str
 
 def system_check(df: pd.DataFrame, limits: dict) -> dict[str, tuple[bool, str]]:
     n_min, min_r = limits["system_check_min_trades"], limits["system_check_min_avg_r"]
+    paper = limits.get("paper_until_proven", [])
+    if unknown := set(paper) - set(MODES):
+        sys.exit(f"[limits] mode tidak dikenal di paper_until_proven: {', '.join(sorted(unknown))}")
     closed = df[df["status"].isin(DONE)].sort_values(["exit_date", "created"])
     res = {}
     for mode in MODES:
         g = closed[closed["mode"] == mode]
         if len(g) < n_min:
-            res[mode] = (True, f"{len(g)}/{n_min} trade selesai, belum dinilai")
+            txt = (f"PAPER SAJA sampai {n_min} trade selesai dengan rata-rata R > {min_r}" if mode in paper
+                   else "belum dinilai")
+            res[mode] = (mode not in paper, f"{len(g)}/{n_min} trade selesai, {txt}")
             continue
         avg = g.tail(n_min)["r_multiple"].mean()
         ok = avg > min_r

@@ -19,10 +19,30 @@ Rekomendasi saham berbasis teknikal + fundamental + berita, dipanggil lewat slas
 2. Claude mencari berita market & per kandidat, memberi skor sentimen, membuang yang ada red flag.
 3. Pick dicatat ke `data/journal.csv`. `/evaluate` mensimulasikan hasilnya dengan candle harian.
    Harga beli = satu harga antre (`order_price`). Pick sampai 15 Des 2026 memakai aturan lama (batas atas zona).
+   Order dianggap terisi hanya kalau harga turun **melewati** harga antre. Kalau cuma menyentuh, antreanmu
+   belum tentu kebagian, jadi dihitung tidak terisi.
 
 Detail aturan ada di `trader/WORKFLOW.md`.
 
 ## Uji historis
+
+### Harga antre, SL, TP, dan lama pegang
+
+`python trader/backtest_plan.py [--modes weekly daily] [--years 3] [--top 10]` (sekitar 1 menit) menguji 288
+kombinasi aturan per mode dengan candle per jam: ambil 10 saham dengan skor teknikal tertinggi, lalu simulasikan
+order-nya. Hasil Des 2023 – Des 2026, sesudah fee:
+
+- **Tidak ada kombinasi yang untung**, baik di 2 tahun pertama maupun di tahun terakhir.
+- Aturan sekarang: weekly rata-rata −0,14R per trade, daily −0,22R per trade. Daily tetap rugi walau tanpa fee.
+- TP1 jarang kena: 6% trade weekly dan 2% trade daily. Sebagian besar trade berakhir karena waktu habis.
+- Skor teknikal tidak memprediksi hasil: saham berskor tinggi tidak lebih baik dari saham berskor rendah.
+- Candle harian menyesatkan untuk TP dekat. TP 0,5 ATR di mode daily terlihat untung dengan candle harian,
+  tapi rugi dengan candle per jam, karena harga tertingginya sering terjadi sebelum order terisi.
+
+Yang diuji hanya sinyal teknikal. Skor fundamental, berita, dan penilaian Claude tidak punya data historis,
+jadi nilainya hanya bisa diukur lewat jurnal.
+
+### Sinyal volume
 
 `python trader/backtest_volume.py [--years 3] [--per-year]` membandingkan sinyal volume lama
 (1 hari vs 20 hari) dan baru (5 hari vs 50 hari sebelumnya) terhadap return 5 dan 20 hari bursa
@@ -43,6 +63,8 @@ Backtest bisa membuang ide jelek, tapi tidak membuktikan ide bagus.
    Kalau belum disalin, script memakai file contoh dan memberi peringatan.
 3. Buka folder ini di [Claude Code](https://claude.com/claude-code) dan jalankan `/weekly`.
 
+Tes: `pip install pytest`, lalu `python -m pytest tests`.
+
 ## Atur sesuai profil kamu: `trader/config.json`
 
 - `capital_idr`: modal (contoh Rp 10 juta)
@@ -52,7 +74,8 @@ Backtest bisa membuang ide jelek, tapi tidak membuktikan ide bagus.
 - `modes.*`: jarak SL/TP dalam kelipatan ATR, bobot teknikal vs fundamental
 - `trader/universe.txt`: daftar saham yang di-screen
 - `trader/limits.json`: batas berhenti uang riil, dicek dengan `python trader/limits.py`.
-  Tetapkan sebelum mulai trading dan jangan dilonggarkan saat sedang rugi.
+  Tetapkan sebelum mulai trading dan jangan dilonggarkan saat sedang rugi. Isi `paper_until_proven`
+  (misal `["daily"]`) untuk mode yang hanya boleh paper trading sampai jurnalnya terbukti untung.
 
 ## Keterbatasan MVP
 
