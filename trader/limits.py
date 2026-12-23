@@ -1,9 +1,9 @@
 """Batas berhenti (kill switch) untuk uang riil. Angkanya ditetapkan user di trader/limits.json.
 
 Usage:
-    python trader/limits.py                              # cek sistem (jurnal) + status
-    python trader/limits.py --cash 356000 --pos ACES:3   # + cek saldo riil
-    python trader/limits.py --cash 470000 --resume       # kembali ke uang riil jika syarat terpenuhi
+    python trader/limits.py                              # cek sistem (jurnal) + saldo dari catatan real.py
+    python trader/limits.py --cash 1000000 --pos ABCD:10 # saldo riil diketik langsung
+    python trader/limits.py --cash 1500000 --resume      # kembali ke uang riil jika syarat terpenuhi
 
 Aturan:
 1. Saldo riil = kas + nilai jual posisi di harga penutupan terakhir (setelah fee jual).
@@ -30,6 +30,7 @@ import yfinance as yf
 
 from common import DATA_DIR, LOT_SIZE, load_config, personal_or_example
 from journal import DONE, read_rows, to_frame
+from real import read_trades, replay
 
 warnings.filterwarnings("ignore")
 LIMITS = personal_or_example("limits")
@@ -58,9 +59,22 @@ def parse_pos(items: list[str] | None) -> dict[str, int]:
     for it in items or []:
         t, _, n = it.partition(":")
         if not n:
-            sys.exit(f"--pos harus TICKER:LOT, contoh ACES:3 (dapat {it!r})")
+            sys.exit(f"--pos harus TICKER:LOT, contoh ABCD:10 (dapat {it!r})")
         out[t.upper()] = out.get(t.upper(), 0) + int(n)
     return out
+
+
+def balance_inputs(cash: float | None, pos: list[str] | None, book: dict) -> tuple[float | None, dict[str, int], str]:
+    """Kas dan posisi untuk cek saldo: yang diketik user, kalau tidak ada dari catatan real.py."""
+    if cash is not None:
+        return cash, parse_pos(pos), ""
+    held = {t: p["lots"] for t, p in book["pos"].items()}
+    if book["cash"] is not None:
+        return book["cash"], held, f"dari catatan real.py, terakhir {book['last']}"
+    if held:
+        return None, held, ("Posisi tercatat: " + ", ".join(f"{t} {n} lot" for t, n in held.items())
+                            + ". Kas belum dicatat, jadi saldo belum bisa dicek (python trader/real.py kas <sisa kas>).")
+    return None, {}, "Saldo riil belum dicek (python trader/real.py kas <sisa kas>, atau --cash <kas> --pos TICKER:LOT ...)."
 
 
 def last_closes(tickers: list[str]) -> dict[str, tuple[float, str]]:
@@ -122,7 +136,7 @@ def resume_progress(df: pd.DataFrame, state: dict, limits: dict) -> tuple[bool, 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cash", type=float, help="kas riil di rekening saham (Rupiah)")
-    ap.add_argument("--pos", nargs="*", help="posisi riil, format TICKER:LOT, contoh ACES:3")
+    ap.add_argument("--pos", nargs="*", help="posisi riil, format TICKER:LOT, contoh ABCD:10")
     ap.add_argument("--resume", action="store_true", help="kembali ke uang riil jika syarat terpenuhi")
     args = ap.parse_args()
 
@@ -139,9 +153,10 @@ def main() -> None:
     print(f"Modal acuan     : {rp(ref)} | batas berhenti {limits['max_drawdown_pct']}% = saldo <= {rp(floor)}")
 
     total = None
-    if args.cash is not None:
-        total, lines = equity(args.cash, parse_pos(args.pos), cfg)
-        print("\nSaldo riil:")
+    cash, pos, note = balance_inputs(args.cash, args.pos, replay(read_trades(), cfg["fees"]))
+    if cash is not None:
+        total, lines = equity(cash, pos, cfg)
+        print(f"\nSaldo riil{f' ({note})' if note else ''}:")
         print("\n".join(lines))
         print(f"  Total: {rp(total)} ({(total / ref - 1) * 100:+.2f}% dari modal acuan), "
               f"jarak ke batas {rp(total - floor)}")
@@ -151,7 +166,7 @@ def main() -> None:
             state["history"].append({"date": today, "event": "berhenti", "reason": reason})
             print(f"\n!!! BATAS KENA: {reason}. Status diubah ke PAPER.")
     else:
-        print("\nSaldo riil belum dicek (jalankan dengan --cash <kas> --pos TICKER:LOT ...).")
+        print(f"\n{note}")
 
     print("\nCek sistem per mode:")
     sys_res = system_check(df, limits)

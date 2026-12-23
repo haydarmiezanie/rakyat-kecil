@@ -22,6 +22,11 @@ Rekomendasi saham berbasis teknikal + fundamental + berita, dipanggil lewat slas
    Order dianggap terisi hanya kalau harga turun **melewati** harga antre. Kalau cuma menyentuh, antreanmu
    belum tentu kebagian, jadi dihitung tidak terisi.
 
+4. `trader/shadow.py` mencatat **semua** kandidat tiap run (`data/shadow.csv`), termasuk yang dibuang, lalu
+   membandingkannya dengan yang dipilih di run yang sama. Ini menguji apakah seleksi dan skor berita berguna.
+5. `trader/real.py` mencatat kas dan transaksi riil (`data/real_trades.csv`), supaya batas berhenti dicek dengan
+   saldo asli. Contoh: `python trader/real.py kas 1500000`, `python trader/real.py beli ACES 10 376`.
+
 Detail aturan ada di `trader/WORKFLOW.md`.
 
 ## Uji historis

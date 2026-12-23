@@ -19,6 +19,7 @@ karena hasil versi lama tidak bisa dicampur dengan versi baru.
 Aturan pencatatan (bukan versi baru, karena semua pick lama dihitung ulang dengan
 `python trader/journal.py evaluate --all`): sejak 2026-12-22 order dianggap terisi hanya kalau harga
 turun **melewati** `order_price`. Kalau harga cuma menyentuh, statusnya tidak terisi.
+Sejak 2026-12-23 semua kandidat juga dicatat di jurnal bayangan (`trader/shadow.py`). Aturan seleksi tidak berubah.
 
 ## Aturan keras
 
@@ -39,12 +40,15 @@ turun **melewati** `order_price`. Kalau harga cuma menyentuh, statusnya tidak te
 ## Langkah
 
 ### 0. Cek batas berhenti
-Tanyakan kas riil dan posisi riil yang masih dipegang (kalau belum disebut di percakapan), lalu:
 ```
-python trader/limits.py --cash <kas> --pos TICKER:LOT TICKER:LOT
+python trader/limits.py
 ```
-Kalau user belum memberi angka, jalankan `python trader/limits.py` saja (cek sistem) dan ingatkan
-bahwa saldo riil belum dicek.
+Kas dan posisi riil dibaca dari catatan `trader/real.py`. Kalau output bilang kas belum dicatat, ingatkan
+bahwa saldo riil belum dicek; jangan menebak kas.
+- Setiap kali user menyebut transaksi riil, catat dengan angka dari user:
+  `python trader/real.py beli TICKER LOT HARGA`, `jual TICKER LOT HARGA`, `kas <sisa kas>`, atau
+  `posisi TICKER LOT HARGA_RATA2` untuk saham yang sudah dipegang. Order yang belum terisi jangan dicatat.
+- `python trader/real.py` menampilkan posisi, kas, dan untung/rugi.
 - `KEPUTUSAN: PAPER SAJA` → tetap jalankan workflow dan catat ke jurnal, tapi beri label
   **📝 PAPER SAJA** di judul output, jangan hitung lot riil, dan jangan sarankan beli pakai uang riil.
 - Mode tertentu diblokir → perlakukan mode itu sebagai paper saja dengan cara yang sama.
@@ -75,7 +79,8 @@ Untuk setiap ticker, cari berita terbaru dan cek khusus:
   hari bursa ke depan): ex-date dividen, RUPS, rilis laporan keuangan, stock split, right issue,
   plus agenda makro besar (RDG BI, FOMC). Harga bisa gap melewati SL saat event, jadi SL bukan
   jaminan. Kalau tanggalnya tidak bisa dipastikan, tulis "belum pasti", jangan ditebak.
-Beri skor sentimen **-2 sampai +2** dan satu kalimat alasan.
+Beri skor sentimen **-2 sampai +2** dan satu kalimat alasan untuk **semua** kandidat, termasuk yang akan
+dibuang. Tetapkan skornya dari berita, sebelum memutuskan dipilih atau dibuang.
 
 Untuk berita yang paling menentukan skor, salin **satu kalimat persis** dari sumbernya (bukan
 parafrase), beserta link dan tanggal terbitnya. Kalimat itu disimpan di jurnal sebagai bukti.
@@ -115,13 +120,19 @@ Tulis `data/picks/<tanggal>_MODE.json`:
 ```json
 {"picks": [{"ticker": "XXXX", "sentiment": 1, "note": "alasan singkat",
             "news_quote": "satu kalimat persis dari sumber", "news_url": "https://...",
-            "news_date": "YYYY-MM-DD", "plan": null}]}
+            "news_date": "YYYY-MM-DD", "plan": null}],
+ "considered": [{"ticker": "YYYY", "sentiment": -1, "reason": "alasan dibuang"}]}
 ```
-(`plan` diisi output `plan.py` hanya jika level diubah; selain itu `null`.)
+`considered` berisi semua kandidat lain dari run itu. Kalau tidak ada pick, tulis `"picks": []` dan tetap isi
+`considered`. (`plan` diisi output `plan.py` hanya jika level diubah; selain itu `null`.)
 Lalu jalankan:
 ```
 python trader/journal.py add --run data/runs/<tanggal>_MODE.json --picks data/picks/<tanggal>_MODE.json
+python trader/shadow.py
 ```
+`shadow.py` mencatat semua kandidat ke jurnal bayangan dan memperingatkan kalau ada yang belum diberi skor
+sentimen. Lengkapi sebelum menjalankannya, karena run yang sudah tercatat tidak diubah lagi. Isi jurnal
+bayangan bukan sinyal beli; jangan ditampilkan sebagai pick.
 
 ### 6. Panduan waktu (sesi BEI; cek ulang kalau BEI mengubah jadwal)
 - Pre-opening 08:45–09:00. Sesi I: 09:00–12:00 (Jumat 09:00–11:30).
