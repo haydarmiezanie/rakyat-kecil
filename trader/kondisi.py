@@ -143,7 +143,8 @@ def tampil_catatan(rows: list[dict], book: dict) -> None:
 
 def analisis(run: dict, rows: list[dict], book: dict, cfg: dict) -> None:
     mode, fees, kas = run["mode"], cfg["fees"], book["cash"]
-    limits, state = json.loads(lim.LIMITS.read_text(encoding="utf-8")), lim.load_state(json.loads(lim.LIMITS.read_text(encoding="utf-8")))
+    limits = lim.read_settings(lim.LIMITS)
+    state = lim.load_state(limits)
     jurnal = read_rows()
     batas = state["ref_capital_idr"] * (1 - limits["max_drawdown_pct"] / 100)
     boleh = state["status"] == "riil" and lim.system_check(to_frame(jurnal), limits)[mode][0]

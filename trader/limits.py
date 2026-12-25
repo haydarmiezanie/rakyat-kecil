@@ -28,7 +28,7 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
-from common import DATA_DIR, LOT_SIZE, load_config, personal_or_example
+from common import DATA_DIR, LOT_SIZE, load_config, personal_or_example, read_settings
 from journal import DONE, read_rows, to_frame
 from real import read_trades, replay
 
@@ -148,7 +148,7 @@ def main() -> None:
     ap.add_argument("--resume", action="store_true", help="kembali ke uang riil jika syarat terpenuhi")
     args = ap.parse_args()
 
-    limits = json.loads(LIMITS.read_text(encoding="utf-8"))
+    limits = read_settings(LIMITS)
     cfg = load_config()
     state = load_state(limits)
     df = to_frame(read_rows())

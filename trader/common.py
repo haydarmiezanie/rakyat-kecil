@@ -28,14 +28,18 @@ def personal_or_example(name: str) -> Path:
     return ROOT / f"{name}.example.json"
 
 
+def read_settings(path: Path) -> dict:
+    """utf-8-sig: file yang disimpan PowerShell 5 atau sebagian editor Windows diawali BOM."""
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
 def load_config() -> dict:
-    with open(personal_or_example("config"), encoding="utf-8") as f:
-        return json.load(f)
+    return read_settings(personal_or_example("config"))
 
 
 def load_universe() -> list[str]:
     tickers = []
-    for line in (ROOT / "universe.txt").read_text(encoding="utf-8").splitlines():
+    for line in (ROOT / "universe.txt").read_text(encoding="utf-8-sig").splitlines():
         line = line.strip().upper()
         if line and not line.startswith("#"):
             tickers.append(line)

@@ -1,7 +1,9 @@
 import pandas as pd
 import pytest
 
+import common
 import limits as lim
+from journal import to_frame
 
 LIMITS = {"system_check_min_trades": 30, "system_check_min_avg_r": 0}
 DAILY_PAPER = {**LIMITS, "paper_until_proven": ["daily"]}
@@ -47,3 +49,17 @@ def test_decision_names_only_the_blocked_modes():
     assert lim.decision("riil", ["daily"], 3) == "KEPUTUSAN: uang riil boleh, KECUALI mode daily (paper saja)."
     assert lim.decision("riil", [], 3).startswith("KEPUTUSAN: uang riil boleh (")
     assert lim.decision("paper", [], 3).startswith("KEPUTUSAN: PAPER SAJA")
+
+
+def test_stop_limit_still_works_with_an_empty_journal():
+    state = {"status": "paper", "since": "2027-01-04"}
+    ok, text = lim.resume_progress(to_frame([]), state, {"resume_min_paper_trades": 20, "resume_min_avg_r": 0})
+    assert not ok and text.startswith("0/20 pick paper")
+
+
+def test_settings_saved_by_windows_tools_can_be_read(tmp_path):
+    p = tmp_path / "limits.json"
+    p.write_text('{"max_drawdown_pct": 10}', encoding="utf-8-sig")  # PowerShell 5 dan sebagian editor menambah BOM
+    assert common.read_settings(p) == {"max_drawdown_pct": 10}
+    p.write_text('{"max_drawdown_pct": 10}', encoding="utf-8")
+    assert common.read_settings(p) == {"max_drawdown_pct": 10}

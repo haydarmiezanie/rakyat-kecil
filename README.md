@@ -12,6 +12,95 @@ Rekomendasi saham berbasis teknikal + fundamental + berita, dipanggil lewat slas
 | `/evaluate` | Cek hasil pick di jurnal terhadap harga aktual + statistik win rate |
 | `/daily BBCA,TLKM` | Analisis ticker tertentu saja |
 
+## Cara pasang
+
+### Yang dibutuhkan
+
+- [Git](https://git-scm.com/downloads)
+- [Python](https://www.python.org/downloads/) 3.11 atau lebih baru. Di Windows, centang "Add Python to PATH" waktu memasang.
+- [Claude Code](https://code.claude.com/docs/en/setup) versi aplikasi atau terminal, dengan paket berbayar (misalnya Pro).
+  Paket gratis tidak termasuk Claude Code.
+
+### Langkah
+
+1. **Clone repo ini.**
+   ```
+   git clone https://github.com/haydarmiezanie/rakyat-kecil.git
+   cd rakyat-kecil
+   ```
+   Tanpa Git: klik **Code > Download ZIP** di halaman repo, lalu ekstrak.
+
+2. **Pasang paket Python.** Di Windows:
+   ```
+   python -m pip install yfinance pandas numpy
+   ```
+   Di Mac atau Linux:
+   ```
+   python3 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install yfinance pandas numpy
+   ```
+
+3. **Salin pengaturan contoh.**
+   ```
+   cp trader/config.example.json trader/config.json
+   cp trader/limits.example.json trader/limits.json
+   ```
+
+4. **Isi angkamu sendiri sebelum menjalankan apa pun.**
+
+   | File | Isi | Dengan apa |
+   |---|---|---|
+   | `trader/config.json` | `capital_idr` | Modal yang dipakai untuk menghitung lot |
+   | `trader/config.json` | `buy_pct` dan `sell_pct` | Fee beli dan jual di broker kamu, dalam persen |
+   | `trader/limits.json` | `start_capital_idr` | Total uang di rekening saham sekarang: saldo RDN + nilai saham |
+
+   `start_capital_idr` jangan dibiarkan sesuai contoh. Batas berhentinya 10% di bawah angka itu, jadi kalau uangmu jauh lebih
+   kecil, batasnya langsung kena.
+
+5. **Cek pemasangan.**
+   ```
+   python trader/limits.py
+   python trader/analyze.py --mode weekly --top 3
+   ```
+   Yang pertama harus berakhir dengan `KEPUTUSAN: PAPER SAJA`. Yang kedua mengunduh data harga dan menampilkan 3 kandidat.
+
+6. **Buka foldernya di Claude Code, lalu ketik `/weekly`.** Di aplikasi: tab Code, lalu pilih folder `rakyat-kecil`. Di terminal:
+   jalankan `claude` dari dalam folder itu (di Mac atau Linux, aktifkan `.venv` dulu). Claude akan minta izin menjalankan
+   script Python dan mencari berita.
+
+7. **Jawab pertanyaan saldo RDN dan saham yang dipegang.** Belum punya rekening saham? Jawab "belum punya, paper saja".
+
+8. **Sesudah bursa tutup, jalankan `/evaluate`** untuk melihat hasil pick di jurnal.
+
+### Sebelum memakai uang riil
+
+Bawaannya semua mode **paper saja**: pick dicatat dan dinilai, tapi bukan untuk dibeli. Di [uji historis](#uji-historis), aturan
+sistem ini belum terbukti untung. Sebuah mode baru terbuka kalau jurnalmu punya 30 trade selesai dengan rata-rata R di atas 0.
+Ini alat bantu analisis, bukan nasihat investasi.
+
+### Mengambil versi terbaru
+
+```
+git pull
+```
+
+Pengaturan dan catatanmu (`trader/config.json`, `trader/limits.json`, dan isi folder `data/`) tidak tertimpa dan tidak ikut
+ter-commit.
+
+### Kalau ada masalah
+
+| Yang muncul | Yang perlu dilakukan |
+|---|---|
+| `ModuleNotFoundError: No module named 'yfinance'` | Ulangi langkah 2 |
+| `[config] config.json belum ada` | Ulangi langkah 3. Sementara itu script memakai angka contoh |
+| `BATAS KENA` padahal baru memasang | `start_capital_idr` belum disesuaikan. Betulkan, lalu hapus `data/limits_state.json`. Lakukan ini hanya saat baru memasang, bukan saat rugi |
+| `/weekly` tidak dikenali | Yang terbuka bukan folder `rakyat-kecil`. Buka folder yang berisi `trader/` dan `.claude/` |
+
+Langkah ini sudah dicoba di Windows 11. Perintah untuk Mac dan Linux belum dicoba.
+
+Mau mengubah kodenya? Pasang `pytest`, lalu jalankan `python -m pytest tests` sebelum commit.
+
 ## Cara kerja
 
 1. `trader/analyze.py`: screen saham di `trader/universe.txt` (data harga & fundamental dari yfinance), filter likuiditas,
@@ -94,20 +183,6 @@ Backtest bisa membuang ide jelek, tapi tidak membuktikan ide bagus.
 Sonnet 5.6 effort low sudah cukup untuk workflow ini. Di ujian ketelitian, skornya seri dengan Opus 5.6 extra, dan satu kali
 `/weekly` memakan sekitar sepertiga biayanya. Tabel lengkap, token per perintah, dan batasannya ada di [benchmark/](benchmark/README.md).
 
-## Mulai
-
-1. `pip install yfinance pandas numpy` (Python 3.11).
-2. Salin pengaturan contoh, lalu isi angkamu sendiri:
-   ```
-   cp trader/config.example.json trader/config.json
-   cp trader/limits.example.json trader/limits.json
-   ```
-   Kedua file pribadi itu tidak ikut di-commit (lihat `.gitignore`), begitu juga isi folder `data/`.
-   Kalau belum disalin, script memakai file contoh dan memberi peringatan.
-3. Buka folder ini di [Claude Code](https://claude.com/claude-code) dan jalankan `/weekly`.
-
-Tes: `pip install pytest`, lalu `python -m pytest tests`.
-
 ## Atur sesuai profil kamu: `trader/config.json`
 
 - `capital_idr`: modal (contoh Rp 10 juta)
@@ -117,8 +192,8 @@ Tes: `pip install pytest`, lalu `python -m pytest tests`.
 - `modes.*`: jarak SL/TP dalam kelipatan ATR, bobot teknikal vs fundamental
 - `trader/universe.txt`: daftar saham yang di-screen
 - `trader/limits.json`: batas berhenti uang riil, dicek dengan `python trader/limits.py`.
-  Tetapkan sebelum mulai trading dan jangan dilonggarkan saat sedang rugi. Isi `paper_until_proven`
-  (misal `["daily"]`) untuk mode yang hanya boleh paper trading sampai jurnalnya terbukti untung.
+  Tetapkan sebelum mulai trading dan jangan dilonggarkan saat sedang rugi. Mode di
+  `paper_until_proven` hanya boleh paper trading sampai jurnalnya terbukti untung (contoh: ketiga mode).
 
 ## Keterbatasan MVP
 

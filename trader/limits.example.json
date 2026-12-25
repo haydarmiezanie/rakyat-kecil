@@ -4,7 +4,7 @@
  "max_drawdown_pct": 10,
  "system_check_min_trades": 30,
  "system_check_min_avg_r": 0,
- "paper_until_proven": [],
+ "paper_until_proven": ["daily", "weekly", "monthly"],
  "resume_min_paper_trades": 20,
  "resume_min_avg_r": 0
 }

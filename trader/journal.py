@@ -308,7 +308,7 @@ def cmd_evaluate(args) -> None:
 
 # ---------------------------------------------------------------- stats / list
 def to_frame(rows: list[dict]) -> pd.DataFrame:
-    df = pd.DataFrame(rows).reindex(columns=FIELDS)
+    df = pd.DataFrame(rows, columns=FIELDS)  # jurnal kosong: kolom tetap teks, bukan angka
     for col in ["pnl_idr", "pnl_pct", "r_multiple", "ihsg_pct"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
     return df
