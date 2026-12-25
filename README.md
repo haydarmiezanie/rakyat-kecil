@@ -26,10 +26,15 @@ Rekomendasi saham berbasis teknikal + fundamental + berita, dipanggil lewat slas
    membandingkannya dengan yang dipilih di run yang sama. Ini menguji apakah seleksi dan skor berita berguna.
 5. `trader/real.py` mencatat kas dan transaksi riil (`data/real_trades.csv`), supaya batas berhenti dicek dengan
    saldo asli. Contoh: `python trader/real.py kas 1500000`, `python trader/real.py beli ACES 10 376`.
+6. `trader/kondisi.py` dipakai di awal `/daily`, `/weekly`, dan `/monthly`: Claude menanyakan sisa saldo RDN dan saham yang
+   dipegang, mencocokkannya dengan catatan, lalu memasukkannya ke analisis (posisi vs SL/TP dan batas waktu, jarak ke batas
+   berhenti, dan lot yang cukup dengan kas riil). Skor dan jurnal tidak ikut berubah, supaya sistemnya tetap bisa diuji.
 
 Detail aturan ada di `trader/WORKFLOW.md`.
 
 ## Uji historis
+
+Daftar semua pengujian dan cara mengulangnya langkah demi langkah ada di [PENGUJIAN.md](PENGUJIAN.md). Di bawah ini rincian hasilnya.
 
 ### Harga antre, SL, TP, dan lama pegang
 
@@ -67,6 +72,13 @@ sebelum hasilnya dilihat.
 
 Yang diuji hanya sinyal teknikal, harga, dan dividen. Skor fundamental, berita, dan penilaian Claude tidak punya data historis,
 jadi nilainya hanya bisa diukur lewat jurnal.
+
+### Aturan buang: resistance dan arah IHSG
+
+`python trader/backtest_aturan.py [--mode daily]` (sekitar 30 detik) membandingkan saham yang lolos sebuah aturan dengan yang dibuang.
+Hasil weekly Des 2023 – Des 2026: membuang saham yang TP1-nya di atas harga tertinggi 60 hari hampir tidak berpengaruh
+(+0,04R, t 0,5). Hanya masuk saat IHSG di atas MA20 dan MA50 sedikit lebih baik (+0,08R, t 1,0), tapi belum meyakinkan dan tetap rugi.
+Membuang saham yang SL-nya lebih dari 8% di bawah harga antre gagal: yang lolos malah lebih jelek.
 
 ### Sinyal volume
 

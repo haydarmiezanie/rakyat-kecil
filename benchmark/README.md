@@ -20,7 +20,7 @@ Yang diukur adalah **ketelitian mengikuti data dan aturan**, bukan untung-rugi. 
 
 ### Token per perintah
 
-Perintah sungguhan, masing-masing satu kali, di salinan proyek:
+Perintah sungguhan, masing-masing satu kali, di salinan proyek (diukur sebelum langkah cek kas dan posisi ditambahkan ke workflow):
 
 | Perintah | Model + effort | Token dibaca (termasuk cache) | Token ditulis | Pencarian web | Setara biaya API | Waktu | Masalah di pemeriksaan otomatis | Pick |
 |---|---|---|---|---|---|---|---|---|

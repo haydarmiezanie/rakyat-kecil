@@ -72,18 +72,22 @@ def replay(rows: list[dict], fees: dict) -> dict:
     return {"cash": cash, "pos": pos, "realized": realized, "last": rows[-1]["date"] if rows else None}
 
 
-def record(row: dict, fees: dict, path: Path = None) -> tuple[dict, dict]:
-    """Simpan satu catatan. Ditolak (ValueError, file tidak berubah) kalau tidak masuk akal."""
+def record_many(new: list[dict], fees: dict, path: Path = None) -> tuple[dict, dict]:
+    """Simpan beberapa catatan sekaligus. Ditolak semua (ValueError, file tidak berubah) kalau ada yang tidak masuk akal."""
     path = path or REAL
     old = read_trades(path)
-    row = {**row, "ticker": str(row.get("ticker", "")).upper()}
-    before, after = replay(old, fees), replay(old + [row], fees)
+    new = [{**r, "ticker": str(r.get("ticker", "")).upper()} for r in new]
+    before, after = replay(old, fees), replay(old + new, fees)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
-        w.writerows({k: r.get(k, "") for k in FIELDS} for r in old + [row])
+        w.writerows({k: r.get(k, "") for k in FIELDS} for r in old + new)
     return before, after
+
+
+def record(row: dict, fees: dict, path: Path = None) -> tuple[dict, dict]:
+    return record_many([row], fees, path)
 
 
 def show(book: dict, fees: dict) -> None:

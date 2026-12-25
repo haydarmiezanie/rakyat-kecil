@@ -20,11 +20,13 @@ Aturan pencatatan (bukan versi baru, karena semua pick lama dihitung ulang denga
 `python trader/journal.py evaluate --all`): sejak 2026-12-22 order dianggap terisi hanya kalau harga
 turun **melewati** `order_price`. Kalau harga cuma menyentuh, statusnya tidak terisi.
 Sejak 2026-12-23 semua kandidat juga dicatat di jurnal bayangan (`trader/shadow.py`). Aturan seleksi tidak berubah.
+Sejak 2026-12-25 kas dan posisi user ditanyakan di awal (`trader/kondisi.py`). Aturan seleksi dan jurnal tidak berubah.
 
 ## Aturan keras
 
 1. **Jangan pernah menghitung angka sendiri.** Semua harga, lot, P&L, R/R berasal dari output
    `analyze.py` atau `plan.py`. Kalau mau mengubah level (entry/SL/TP), jalankan `plan.py`.
+   Angka kas, posisi, dan lot riil milik user berasal dari `kondisi.py`, `real.py`, atau `limits.py`.
 2. Harga wajib sesuai fraksi BEI. `plan.py` sudah membulatkannya.
 3. **Satu harga antre.** Beli hanya di `order_price` (tengah zona), tidak di atasnya. Lot, R/R dan
    P&L dihitung dari harga itu dan jurnal memakai harga yang sama. `entry_low`/`entry_high` hanya
@@ -39,12 +41,27 @@ Sejak 2026-12-23 semua kandidat juga dicatat di jurnal bayangan (`trader/shadow.
 
 ## Langkah
 
-### 0. Cek batas berhenti
+### 0. Tanya kondisi user, lalu cek batas berhenti
+```
+python trader/kondisi.py
+```
+Tampilkan catatan terakhirnya dan **tanyakan ke user sebelum langkah lain**: sisa saldo RDN sekarang, dan semua
+saham yang dipegang (ticker, lot, harga rata-rata). Pakai alat tanya kalau ada, dengan pilihan "Masih sama" dan
+"Ada yang berubah", dan tulis angka catatannya di pertanyaan. Yang diminta uang tunai di RDN, bukan buying power
+atau trading limit dari broker. Kalau user sudah menyebutkannya di pesan yang sama, jangan tanya lagi.
+- Masih sama → `python trader/kondisi.py --sama`
+- Berubah → `python trader/kondisi.py --kas <saldo RDN> --pegang TICKER:LOT:HARGA_RATA2 ...` (sebutkan **semua** yang
+  dipegang; harga boleh dikosongkan untuk yang lotnya tetap; `--pegang` tanpa isi kalau tidak pegang saham)
+- Output `BELUM DISIMPAN` → tanyakan hal yang disebut di situ (biasanya harga jual), catat, lalu ulangi. Jangan menebak.
+- Output `kas beda` → tanyakan sebabnya. Modal acuan batas berhenti hanya diubah atas keputusan user.
+- User tidak bisa ditanya (sesi otomatis) atau tidak mau menjawab → lanjut dengan catatan terakhir, dan tulis di output
+  bahwa kas dan posisi belum dikonfirmasi beserta tanggal catatannya.
+
+Setelah itu:
 ```
 python trader/limits.py
 ```
-Kas dan posisi riil dibaca dari catatan `trader/real.py`. Kalau output bilang kas belum dicatat, ingatkan
-bahwa saldo riil belum dicek; jangan menebak kas.
+Kalau output bilang kas belum dicatat, ingatkan bahwa saldo riil belum dicek; jangan menebak kas.
 - Setiap kali user menyebut transaksi riil, catat dengan angka dari user:
   `python trader/real.py beli TICKER LOT HARGA`, `jual TICKER LOT HARGA`, `kas <sisa kas>`, atau
   `posisi TICKER LOT HARGA_RATA2` untuk saham yang sudah dipegang. Order yang belum terisi jangan dicatat.
@@ -60,7 +77,15 @@ bahwa saldo riil belum dicek; jangan menebak kas.
 python trader/analyze.py --mode MODE --top 10
 ```
 Catat `data_as_of`. Kalau hari ini akhir pekan/libur bursa, rencana berlaku untuk hari bursa berikutnya.
-File run tersimpan di `data/runs/<tanggal>_MODE.json`.
+File run tersimpan di `data/runs/<tanggal>_MODE.json`. Lalu bandingkan dengan kondisi user:
+```
+python trader/kondisi.py --run data/runs/<tanggal>_MODE.json
+```
+Outputnya saldo dan jarak ke batas berhenti, tiap posisi terhadap SL/TP dan batas waktunya, dan lot riil per kandidat
+yang dibatasi kas (hanya kalau mode itu boleh pakai uang riil). Cara memakainya:
+- Saham yang dipegang ikut dicari beritanya di langkah 3 (red flag, ex-date, event), walaupun bukan kandidat.
+- Kandidat yang sudah dipegang: tulis bahwa user sudah punya, dan jangan sarankan menambah lot.
+- Kondisi user **tidak** mengubah skor sentimen, pemilihan pick, atau isi jurnal. Yang berubah hanya saran untuk user.
 
 ### 2. Konteks market (web search, jalankan paralel)
 - Kondisi IHSG terakhir & sentimen pasar Indonesia, net buy/sell asing
@@ -111,9 +136,8 @@ Kandidat tanpa berita relevan diberi skor 0 dan kolom kutipan dikosongkan.
   python trader/plan.py --mode MODE --close <close> --atr <atr14> --sl <x> --tp1 <y>
   ```
 - Untuk memakai harga antre lain, isi `--entry-low` dan `--entry-high` dengan harga yang sama.
-- Kalau masih ada posisi berjalan (status `filled`/`open` di jurnal), modal tidak utuh. Hitung
-  lot riil dengan `--reserved <nilai posisi 1> <nilai posisi 2> ...` (nilai posisi dari output
-  plan sebelumnya). Jurnal tetap mencatat versi modal penuh sebagai sinyal.
+- Lot riil diambil dari output `kondisi.py --run`, yang sudah dibatasi kas dan posisi user. Kalau level pick diubah,
+  hitung dengan `plan.py --reserved <nilai posisi 1> ...`. Jurnal tetap mencatat versi modal penuh sebagai sinyal.
 
 ### 5. Catat ke jurnal
 Tulis `data/picks/<tanggal>_MODE.json`:
@@ -151,6 +175,11 @@ bayangan bukan sinyal beli; jangan ditampilkan sebagai pick.
 ```
 📅 {MODE} PICKS — {hari, tanggal rencana} (data per {data_as_of})
 
+💼 KONDISI KAMU (dikonfirmasi {tanggal}, atau "⚠️ belum dikonfirmasi, catatan {tanggal}")
+   Kas Rp {kas} + saham Rp {nilai} = Rp {total} | jarak ke batas berhenti Rp {jarak} | kalau semua SL kena Rp {jarak_sl}
+   {TICKER} {lot} lot @ {harga rata-rata}: {untung/rugi} | SL {sl} | TP1 {tp1} | {status hari pegang}
+      → {tahan sesuai rencana, atau keluar sesuai rencana + alasannya} | {berita/event penting + sumber, atau "tidak ditemukan"}
+
 🌐 MARKET: {bias} — IHSG {close} ({change_1d}%), tren {ihsg_trend}. {2–3 poin konteks + sumber}
 
 #1 {TICKER} — {nama} | Skor {final} (Tek {tech} · Fund {fund} · Sentimen {+/-})
@@ -161,6 +190,7 @@ bayangan bukan sinyal beli; jangan ditampilkan sebagai pick.
    ⏰ Waktu  : {panduan waktu sesuai mode}
    💰 {lots} lot (≈ Rp {position_value}): TP1 +Rp {pnl_tp1} | TP2 +Rp {pnl_tp2} | SL −Rp {pnl_sl}
       R/R {risk_reward_tp1} · BEP {breakeven_price} · sudah termasuk fee
+   👤 Buat kamu: {maks lot riil dari kondisi.py, atau "PAPER SAJA", atau "sudah dipegang {lot} lot, jangan ditambah"}
    📆 Event  : {event di periode pegang + tanggal, atau "tidak ditemukan"}
    ⚠️ Risiko : {risiko utama}
 
