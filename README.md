@@ -77,6 +77,11 @@ sedikit lebih baik secara rata-rata, tapi belum signifikan secara statistik, ber
 minggu mulai sampel, dan kalah di 2026. Untuk horizon 5 hari keduanya hampir tidak memprediksi apa pun.
 Backtest bisa membuang ide jelek, tapi tidak membuktikan ide bagus.
 
+## Model Claude mana yang dipakai?
+
+Sonnet 5.6 effort low sudah cukup untuk workflow ini. Di ujian ketelitian, skornya seri dengan Opus 5.6 extra, dan satu kali
+`/weekly` memakan sekitar sepertiga biayanya. Tabel lengkap, token per perintah, dan batasannya ada di [benchmark/](benchmark/README.md).
+
 ## Mulai
 
 1. `pip install yfinance pandas numpy` (Python 3.11).
