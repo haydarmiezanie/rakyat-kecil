@@ -44,7 +44,28 @@ order-nya. Hasil Des 2023 – Des 2026, sesudah fee:
 - Candle harian menyesatkan untuk TP dekat. TP 0,5 ATR di mode daily terlihat untung dengan candle harian,
   tapi rugi dengan candle per jam, karena harga tertingginya sering terjadi sebelum order terisi.
 
-Yang diuji hanya sinyal teknikal. Skor fundamental, berita, dan penilaian Claude tidak punya data historis,
+### Mode monthly
+
+`python trader/backtest_monthly.py` (sekitar 15 detik) memakai data 2017 – 2026. Syarat lolosnya ditulis di file itu
+sebelum hasilnya dilihat.
+
+- Aturan sekarang (skor teknikal + antre/SL/TP): rata-rata −0,06R per trade, dan −0,16R sejak 2023. Tidak terbukti untung.
+- Saham yang kuat 12 bulan terakhir: +1,3% per bulan di atas rata-rata saham (t 2,1), belum mencapai syarat t 2,4.
+  Kalau hanya memakai 45 saham paling likuid saat itu, keunggulannya jauh mengecil (t 1,1). Pernah turun 53%.
+- Saham yang tenang: gagal. Dividen tinggi: tidak lebih baik sampai 2022, dan hilang di 45 saham terlikuid.
+- Daftar sahamnya daftar sekarang, jadi hasil sebenarnya kemungkinan lebih jelek.
+
+### Dividen
+
+`python trader/backtest_dividend.py [--detail BBRI]` menguji 919 dividen, 2016 – 2026.
+
+- Beli 5 hari sebelum cum-date lalu jual di cum-date: tidak untung (−0,29% sesudah fee).
+- Di ex-date harga turun sekitar 66% dari dividennya, lalu lanjut turun sampai 76% besoknya.
+- Menahan 10 hari melewati ex-date tidak terbukti lebih baik daripada menjual di cum-date (t 0,8).
+
+### Yang belum bisa diuji
+
+Yang diuji hanya sinyal teknikal, harga, dan dividen. Skor fundamental, berita, dan penilaian Claude tidak punya data historis,
 jadi nilainya hanya bisa diukur lewat jurnal.
 
 ### Sinyal volume

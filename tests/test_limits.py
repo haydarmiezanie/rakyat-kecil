@@ -36,3 +36,14 @@ def test_limits_file_without_the_setting_keeps_old_behaviour():
 def test_unknown_mode_name_is_rejected_instead_of_silently_ignored():
     with pytest.raises(SystemExit):
         lim.system_check(closed("daily", 0, 0), {**LIMITS, "paper_until_proven": ["dayly"]})
+
+
+def test_decision_is_paper_only_when_every_mode_is_blocked():
+    out = lim.decision("riil", ["daily", "weekly", "monthly"], 3)
+    assert out.startswith("KEPUTUSAN: PAPER SAJA") and "SL/TP" in out
+
+
+def test_decision_names_only_the_blocked_modes():
+    assert lim.decision("riil", ["daily"], 3) == "KEPUTUSAN: uang riil boleh, KECUALI mode daily (paper saja)."
+    assert lim.decision("riil", [], 3).startswith("KEPUTUSAN: uang riil boleh (")
+    assert lim.decision("paper", [], 3).startswith("KEPUTUSAN: PAPER SAJA")

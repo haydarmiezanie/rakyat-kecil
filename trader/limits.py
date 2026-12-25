@@ -133,6 +133,14 @@ def resume_progress(df: pd.DataFrame, state: dict, limits: dict) -> tuple[bool, 
     return ok, f"{n}/{need} pick paper selesai sejak {state['since']}, rata-rata R {avg_txt}"
 
 
+def decision(status: str, blocked: list[str], n_modes: int) -> str:
+    if status == "paper" or len(blocked) == n_modes:
+        return "KEPUTUSAN: PAPER SAJA. Jangan buka posisi baru pakai uang riil; posisi yang ada ikuti SL/TP."
+    if blocked:
+        return f"KEPUTUSAN: uang riil boleh, KECUALI mode {', '.join(blocked)} (paper saja)."
+    return "KEPUTUSAN: uang riil boleh (selama saldo di atas batas)."
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cash", type=float, help="kas riil di rekening saham (Rupiah)")
@@ -191,12 +199,7 @@ def main() -> None:
     save_state(state)
     blocked = [m for m, (ok, _) in sys_res.items() if not ok]
     print()
-    if state["status"] == "paper":
-        print("KEPUTUSAN: PAPER SAJA. Jangan buka posisi baru pakai uang riil; posisi yang ada ikuti SL/TP.")
-    elif blocked:
-        print(f"KEPUTUSAN: uang riil boleh, KECUALI mode {', '.join(blocked)} (paper saja).")
-    else:
-        print("KEPUTUSAN: uang riil boleh (selama saldo di atas batas).")
+    print(decision(state["status"], blocked, len(sys_res)))
 
 
 if __name__ == "__main__":
