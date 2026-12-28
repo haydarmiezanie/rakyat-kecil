@@ -25,7 +25,7 @@ import yfinance as yf
 
 import limits as lim
 from common import LOT_SIZE, build_plan, load_config, technical_score, technicals
-from journal import frame, read_rows, simulate, to_frame
+from journal import frame, load_rest_of_day, pick_bars, read_rows, simulate, to_frame
 from real import read_trades, record_many, replay, rp
 
 warnings.filterwarnings("ignore")
@@ -86,8 +86,8 @@ def rencana_jurnal(rows: list[dict], ticker: str, avg: float) -> dict | None:
     return max(cocok, key=lambda r: r["created"], default=None)
 
 
-def status_posisi(row: dict, df: pd.DataFrame, cfg: dict) -> dict:
-    bars = df[df.index > pd.Timestamp(row["data_as_of"])]
+def status_posisi(row: dict, df: pd.DataFrame, cfg: dict, sisa_hari: pd.DataFrame | None = None) -> dict:
+    bars = pick_bars(row, df, sisa_hari)
     s, n = simulate(row, bars, cfg), int(float(row["horizon_days"]))
     if s["status"] in ("open", "not_filled"):
         return {"kode": "belum", "teks": "menurut jurnal order ini belum terisi, jadi hari pegang belum bisa dihitung"}
@@ -161,7 +161,8 @@ def analisis(run: dict, rows: list[dict], book: dict, cfg: dict) -> None:
             sys.exit(f"[kondisi] harga {t} tidak ditemukan")
         px, tech, row = float(df["Close"].iloc[-1]), technicals(df), rencana_jurnal(jurnal, t, p["avg"])
         if row:
-            sl, tp1, judul, st = float(row["stop_loss"]), float(row["tp1"]), f"Rencana {row['mode']} {row['created']}", status_posisi(row, df, cfg)["teks"]
+            sl, tp1, judul = float(row["stop_loss"]), float(row["tp1"]), f"Rencana {row['mode']} {row['created']}"
+            st = status_posisi(row, df, cfg, load_rest_of_day([row], df.index).get((t, row.get("run_at"))))["teks"]
         else:
             u = build_plan(px, tech["atr14"], mode, cfg, entry_low=p["avg"], entry_high=p["avg"], lots_override=p["lots"])
             sl, tp1, judul = u["stop_loss"], u["tp1"], f"USULAN {mode} (tidak ada rencana yang cocok di jurnal)"

@@ -40,6 +40,9 @@ def test_shadow_position_is_one_lot_so_it_can_be_simulated():
     ({"status": "not_filled", "exit_date": ""}, "berjalan"),                             # antrean 22-23 Des
     ({"status": "not_filled", "exit_date": "", "created": "2026-12-21", "data_as_of": "2026-12-18"}, "dibuang"),
     ({"status": "filled", "exit_date": "", "mode": "monthly"}, "dibuang"),
+    ({"status": "not_filled", "exit_date": "", "data_as_of": "2026-12-22", "run_at": "2026-12-22T10:10:00+07:00"}, "berjalan"),  # antrean 22-23 Des
+    ({"status": "not_filled", "exit_date": "", "created": "2026-12-21", "data_as_of": "2026-12-21", "run_at": "2026-12-21T10:10:00+07:00"},
+     "dibuang"),                                                                         # antrean 21-22 Des, sudah lewat
 ])
 def test_stock_already_queued_or_held_is_not_counted_as_rejected(prev, expected):
     old = {"created": "2026-12-22", "data_as_of": "2026-12-21", "mode": "weekly", "ticker": "BBCA",

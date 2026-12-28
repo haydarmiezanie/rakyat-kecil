@@ -101,6 +101,12 @@ def test_time_limit_that_passed_is_reported():
     assert kd.status_posisi(plan_row(), bars((402, 405, 396, 400), *[(400, 410, 398, 405)] * 5), CFG)["kode"] == "waktu"
 
 
+def test_position_from_a_pick_made_in_session_counts_that_day():
+    r = {**plan_row(), "data_as_of": "2027-03-01", "run_at": "2027-03-01T09:50:00+07:00"}
+    s = kd.status_posisi(r, bars((402, 405, 380, 400), (400, 410, 398, 405)), CFG, bars((401, 405, 396, 400)))
+    assert s["kode"] == "jalan" and "hari ke-2 dari 5" in s["teks"]
+
+
 def test_result_at_a_price_uses_the_users_own_lots_and_average():
     assert kd.hasil_di({"lots": 10, "avg": 400.0}, 440, FEES) == pytest.approx(440_000 * 0.9975 - 400_000 * 1.0015)
 

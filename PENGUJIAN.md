@@ -139,6 +139,8 @@ Ini satu-satunya uji yang menilai sistem secara utuh, termasuk berita dan penila
 
 - **Candle harian menipu untuk TP dekat.** Harga tertinggi hari itu bisa terjadi sebelum order terisi. Pakai candle per jam.
 - **Harga yang cuma menyentuh harga antre belum tentu terisi.** Jurnal dan backtest menghitungnya tidak terisi.
+- **Hari yang belum selesai bukan candle lengkap.** Jurnal melewatkannya sampai 16:30 WIB, dan pick yang dibuat saat bursa buka hanya
+  memakai harga sesudah analisis. Kalau aturan jurnal berubah, hitung ulang dengan `journal.py evaluate --all` lalu `shadow.py --all`.
 - **Daftar saham adalah daftar sekarang.** Saham yang sudah delisting tidak ikut, jadi hasil backtest cenderung terlalu bagus.
 - **Pesan `1h data not available ... within the last 730 days`** untuk satu dua saham bisa diabaikan; saham itu memakai candle harian.
 - **Kuota yang dipantau belum tentu yang terpakai.** Benchmark pernah berjalan di akun yang salah karena login command line berbeda.

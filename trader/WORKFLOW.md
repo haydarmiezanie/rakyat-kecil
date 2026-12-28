@@ -21,6 +21,8 @@ Aturan pencatatan (bukan versi baru, karena semua pick lama dihitung ulang denga
 turun **melewati** `order_price`. Kalau harga cuma menyentuh, statusnya tidak terisi.
 Sejak 2026-12-23 semua kandidat juga dicatat di jurnal bayangan (`trader/shadow.py`). Aturan seleksi tidak berubah.
 Sejak 2026-12-25 kas dan posisi user ditanyakan di awal (`trader/kondisi.py`). Aturan seleksi dan jurnal tidak berubah.
+Sejak 2026-12-28 pick yang dibuat saat bursa buka dihitung mulai sisa hari itu (harga 5 menit sesudah analisis), dan hari itu
+adalah hari antre ke-1. Hari yang belum selesai tidak dihitung, jadi jalankan `evaluate` sesudah 16:30 WIB.
 
 ## Aturan keras
 

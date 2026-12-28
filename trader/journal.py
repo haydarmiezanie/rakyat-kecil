@@ -17,6 +17,10 @@ Picks file (written after news review):
 workflow_version is read from trader/WORKFLOW.md ("Versi workflow: vN") at add time.
 
 Evaluation rules (daily candles, so intraday order is unknown — conservative):
+- Only prices after the analysis count. A pick made during market hours starts with the rest of that day
+  (5-minute candles after run_at), and that day is the first queue day. Finished days are kept in
+  data/sisa_hari.json because Yahoo drops 5-minute data after 60 days. No 5-minute data -> starts the next day.
+- Only finished days count (after 16:30 WIB), so the result does not depend on when evaluate is run.
 - Filled only if a candle within entry_valid_days trades BELOW order_price (since 2026-12-22).
   Low == order_price is a touch: other orders are queued at that price, so ours may not be served.
   Fill price = min(open, order_price).
@@ -41,7 +45,7 @@ import math
 import re
 import sys
 import warnings
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -53,9 +57,14 @@ warnings.filterwarnings("ignore")
 JOURNAL = DATA_DIR / "journal.csv"
 BASELINE = DATA_DIR / "baseline_quant.csv"
 RUNS_DIR = DATA_DIR / "runs"
+REST_OF_DAY = DATA_DIR / "sisa_hari.json"
 WORKFLOW_MD = Path(__file__).with_name("WORKFLOW.md")
 IHSG = "^JKSE"
-FIELDS = ["id", "created", "data_as_of", "mode", "ticker", "entry_low", "entry_high", "entry_ref",
+WIB = timezone(timedelta(hours=7))
+OPEN, CLOSE = time(9, 0), time(16, 0)
+DATA_FINAL = time(16, 30)  # sesudah jam ini candle hari itu dianggap lengkap
+OHLC = ["Open", "High", "Low", "Close"]
+FIELDS = ["id", "created", "run_at", "data_as_of", "mode", "ticker", "entry_low", "entry_high", "entry_ref",
           "order_price", "stop_loss", "tp1", "tp2", "lots", "horizon_days", "entry_valid_days", "quant_score",
           "sentiment", "note", "status", "fill_date", "fill_price", "exit_date", "exit_price",
           "exit_reason", "pnl_idr", "pnl_pct", "r_multiple",
@@ -91,6 +100,89 @@ def workflow_version() -> str:
     return m.group(1)
 
 
+# ---------------------------------------------------------------- waktu analisis dan sisa hari itu
+def now_wib() -> datetime:
+    return datetime.now(WIB)
+
+
+def last_finished_day() -> pd.Timestamp:
+    now = now_wib()
+    return pd.Timestamp(now.date() if now.time() >= DATA_FINAL else now.date() - timedelta(days=1))
+
+
+def run_time(run: dict) -> str:
+    """Waktu analisis dibuat, dalam WIB. Kosong kalau run file tidak mencatatnya."""
+    t = run.get("generated_at")
+    return datetime.fromisoformat(t).astimezone(WIB).isoformat(timespec="seconds") if t else ""
+
+
+def fill_run_at(rows: list[dict]) -> None:
+    """Pick lama belum punya run_at; ambil dari run file-nya."""
+    for r in rows:
+        if r.get("run_at"):
+            continue
+        f = RUNS_DIR / f"{r['created']}_{r['mode']}.json"
+        t = run_time(json.loads(f.read_text(encoding="utf-8"))) if f.exists() else ""
+        r["run_at"] = t if t.startswith(r["created"]) else ""
+
+
+def made_in_session(r: dict) -> bool:
+    if not r.get("run_at"):
+        return False
+    t = datetime.fromisoformat(r["run_at"])
+    return t.weekday() < 5 and OPEN <= t.time() < CLOSE
+
+
+def rest_of_day(five_min: pd.DataFrame, run_at: str) -> pd.DataFrame | None:
+    """Satu candle dari harga sesudah analisis. None kalau sudah tidak ada perdagangan lagi hari itu."""
+    d = five_min[five_min.index >= pd.Timestamp(run_at)]  # candle yang sedang berjalan waktu analisis tidak ikut
+    if d.empty:
+        return None
+    return pd.DataFrame({"Open": d["Open"].iloc[0], "High": d["High"].max(), "Low": d["Low"].min(), "Close": d["Close"].iloc[-1],
+                         "Volume": d["Volume"].sum()}, index=[pd.Timestamp(run_at[:10])])
+
+
+def load_rest_of_day(rows: list[dict], trading_days: pd.DatetimeIndex) -> dict[tuple[str, str], pd.DataFrame | None]:
+    """Sisa hari untuk pick yang dibuat saat bursa buka. Kunci: (ticker, run_at)."""
+    need = {(r["ticker"], r["run_at"]) for r in rows if made_in_session(r) and pd.Timestamp(r["run_at"][:10]) in trading_days}
+    saved = json.loads(REST_OF_DAY.read_text(encoding="utf-8")) if REST_OF_DAY.exists() else {}
+    out, new = {}, {}
+    for t, run_at in sorted(need):
+        if (v := saved.get(f"{t}|{run_at}")):
+            out[t, run_at] = pd.DataFrame([v], index=[pd.Timestamp(run_at[:10])])
+    for day in sorted({run_at[:10] for t, run_at in need - out.keys()}):
+        todo = sorted(k for k in need - out.keys() if k[1][:10] == day)
+        raw = yf.download(sorted({f"{t}.JK" for t, _ in todo}), start=day, end=(date.fromisoformat(day) + timedelta(days=1)).isoformat(),
+                          interval="5m", group_by="ticker", progress=False, auto_adjust=False)
+        for t, run_at in todo:
+            try:
+                five = frame(raw, f"{t}.JK")
+            except KeyError:
+                five = pd.DataFrame()
+            if five.empty:
+                print(f"[journal] peringatan {t} {day}: harga 5 menit tidak tersedia, pick dihitung mulai hari bursa berikutnya", file=sys.stderr)
+                continue
+            rest = out[t, run_at] = rest_of_day(five, run_at)
+            if rest is not None and now_wib() >= datetime.combine(date.fromisoformat(day), DATA_FINAL, WIB):
+                new[f"{t}|{run_at}"] = {k: float(v) for k, v in rest.iloc[0].items()}
+    if new:
+        REST_OF_DAY.parent.mkdir(parents=True, exist_ok=True)
+        REST_OF_DAY.write_text(json.dumps({**saved, **new}, indent=1), encoding="utf-8")
+    return out
+
+
+def pick_bars(r: dict, df: pd.DataFrame, rest: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Candle harian yang dihitung untuk pick ini: hanya harga sesudah analisis dibuat."""
+    bars = df[df.index > pd.Timestamp(r["data_as_of"])]
+    if rest is None:
+        return bars
+    day, rest = rest.index[0], rest.copy()
+    if day in df.index:  # harga penutupan resmi (lelang penutupan) sering tidak ada di candle 5 menit
+        close = float(df.at[day, "Close"])
+        rest["Close"], rest["High"], rest["Low"] = close, max(rest["High"].iloc[0], close), min(rest["Low"].iloc[0], close)
+    return pd.concat([rest[OHLC], bars.loc[bars.index > day, OHLC]])
+
+
 # ---------------------------------------------------------------- add
 def cmd_add(args) -> None:
     run = json.loads(open(args.run, encoding="utf-8").read())
@@ -117,6 +209,7 @@ def cmd_add(args) -> None:
         rows.append({
             "id": f"{today}-{run['mode']}-{t}",
             "created": today,
+            "run_at": run_time(run),
             "data_as_of": run["data_as_of"],
             "mode": run["mode"],
             "ticker": t,
@@ -156,6 +249,7 @@ def sync_baseline() -> int:
         rows.append({
             "id": f"{created}-{run['mode']}-{best['ticker']}",
             "created": created,
+            "run_at": run_time(run),
             "data_as_of": run["data_as_of"],
             "mode": run["mode"],
             "ticker": best["ticker"],
@@ -172,7 +266,7 @@ def sync_baseline() -> int:
 
 # ---------------------------------------------------------------- evaluate
 def simulate(r: dict, bars: pd.DataFrame, cfg: dict) -> dict:
-    """Return updated fields for one journal row, given daily bars after data_as_of."""
+    """Return updated fields for one journal row, given the daily bars from pick_bars()."""
     limit = float(r.get("order_price") or r["entry_high"])  # kosong = pick lama, aturan batas atas
     sl, tp1 = float(r["stop_loss"]), float(r["tp1"])
     lots, horizon, valid = int(float(r["lots"])), int(float(r["horizon_days"])), int(float(r["entry_valid_days"]))
@@ -227,13 +321,15 @@ def frame(raw: pd.DataFrame, sym: str) -> pd.DataFrame:
     return df.dropna(subset=["Close"])
 
 
-def evaluate_rows(rows: list[dict], raw: pd.DataFrame, cfg: dict, tag: str) -> int:
+def evaluate_rows(rows: list[dict], raw: pd.DataFrame, cfg: dict, tag: str, rest: dict | None = None) -> int:
+    """rest: hasil load_rest_of_day() untuk pick yang dibuat saat bursa buka."""
     changed = 0
     for r in rows:
         try:
             df = frame(raw, f"{r['ticker']}.JK")
             df = df[df["Volume"] > 0]
-            bars = df[df.index > pd.Timestamp(r["data_as_of"])]
+            bars = pick_bars(r, df, (rest or {}).get((r["ticker"], r.get("run_at"))))
+            bars = bars[bars.index <= last_finished_day()]
         except Exception as e:  # noqa: BLE001
             print(f"[{tag}] gagal ambil data {r['ticker']}: {e}", file=sys.stderr)
             continue
@@ -267,6 +363,8 @@ def cmd_evaluate(args) -> None:
     rows = read_rows()
     base_added = sync_baseline()
     base = read_rows(BASELINE)
+    fill_run_at(rows)
+    fill_run_at(base)
     pending = rows_to_evaluate(rows, args.all)
     base_pending = rows_to_evaluate(base, args.all)
     need_ihsg = [r for r in rows if r["status"] in DONE and not r.get("ihsg_pct")]
@@ -280,8 +378,9 @@ def cmd_evaluate(args) -> None:
                       end=(date.today() + timedelta(days=1)).isoformat(), interval="1d",
                       group_by="ticker", progress=False, auto_adjust=False)
 
-    changed = evaluate_rows(pending, raw, cfg, "journal")
-    base_changed = evaluate_rows(base_pending, raw, cfg, "baseline")
+    rest = load_rest_of_day(pending + base_pending, raw.index)
+    changed = evaluate_rows(pending, raw, cfg, "journal", rest)
+    base_changed = evaluate_rows(base_pending, raw, cfg, "baseline", rest)
 
     try:
         ihsg = frame(raw, IHSG)["Close"]
@@ -302,6 +401,8 @@ def cmd_evaluate(args) -> None:
     print(f"[journal] dievaluasi {len(pending)} pick, {changed} berubah status, "
           f"{ihsg_filled} pembanding IHSG diisi")
     print(f"[baseline] {base_added} baris baru, dievaluasi {len(base_pending)}, {base_changed} berubah status")
+    if raw.index[-1] > last_finished_day():
+        print(f"[journal] harga hari ini belum lengkap, jadi belum dihitung. Jalankan lagi sesudah {DATA_FINAL:%H:%M} WIB.")
     if pending:
         cmd_list(argparse.Namespace(status=None, last=len(pending), baseline=False))
 

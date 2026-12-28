@@ -5,6 +5,7 @@ Bukan sinyal beli dan tidak dihitung di jurnal maupun limits.py.
 
 Usage:
     python trader/shadow.py            # catat run baru, evaluasi harga, tampilkan perbandingan
+    python trader/shadow.py --all      # hitung ulang kandidat yang sudah selesai juga (setelah aturan simulasi berubah)
 
 - Sumber: data/runs/<tanggal>_<mode>.json + file picks yang namanya sama. Run tanpa file picks dilewati.
 - Kandidat yang dibuang ditulis di file picks: "considered": [{"ticker", "sentiment", "reason"}].
@@ -15,6 +16,7 @@ Usage:
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import sys
@@ -40,7 +42,8 @@ def is_running(ticker: str, mode: str, created: str, data_as_of: str, journal: l
         if r["ticker"] != ticker or r["mode"] != mode or r["created"] >= created:
             continue
         if r["status"] == "not_filled":
-            if np.busday_count(r["data_as_of"], data_as_of) < int(r["entry_valid_days"]):
+            queued = np.busday_count(r["data_as_of"], data_as_of) + j.made_in_session(r)  # dibuat saat bursa buka: hari itu sudah hari ke-1
+            if queued < int(r["entry_valid_days"]):
                 return True
         elif not r.get("exit_date") or r["exit_date"] > data_as_of:
             return True
@@ -59,7 +62,7 @@ def rows_for_run(run: dict, picks: dict, created: str, journal: list[dict], vers
         running = is_running(t, run["mode"], created, run["data_as_of"], journal)
         decision = "dipilih" if t in chosen else "berjalan" if running else "dibuang"
         out.append({
-            "id": f"{created}-{run['mode']}-{t}", "created": created, "data_as_of": run["data_as_of"],
+            "id": f"{created}-{run['mode']}-{t}", "created": created, "run_at": j.run_time(run), "data_as_of": run["data_as_of"],
             "mode": run["mode"], "ticker": t, **{k: plan[k] for k in j.PLAN_KEYS},
             "order_price": plan.get("order_price", ""),  # run lama tanpa order_price = aturan lama, sama dgn jurnal
             "lots": 1, "quant_score": round(c["quant_score"], 1), "sentiment": info.get("sentiment", ""),
@@ -100,16 +103,17 @@ def sync(rows: list[dict]) -> int:
     return n
 
 
-def evaluate(rows: list[dict], cfg: dict) -> int:
+def evaluate(rows: list[dict], cfg: dict, recheck: bool = False) -> int:
     import yfinance as yf
-    pending = j.rows_to_evaluate(rows)
+    j.fill_run_at(rows)
+    pending = j.rows_to_evaluate(rows, recheck)
     if not pending:
         return 0
     start = (pd.Timestamp(min(r["data_as_of"] for r in pending)) - pd.Timedelta(days=5)).date().isoformat()
     raw = yf.download([f"{t}.JK" for t in sorted({r["ticker"] for r in pending})], start=start,
                       end=(date.today() + timedelta(days=1)).isoformat(), interval="1d", group_by="ticker",
                       progress=False, auto_adjust=False)
-    return j.evaluate_rows(pending, raw, cfg, "shadow")
+    return j.evaluate_rows(pending, raw, cfg, "shadow", j.load_rest_of_day(pending, raw.index))
 
 
 def within_run(df: pd.DataFrame, a: pd.Series, b: pd.Series) -> dict:
@@ -134,9 +138,12 @@ def compare(rows: list[dict]) -> dict:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--all", action="store_true", help="hitung ulang semua kandidat, termasuk yang sudah selesai")
+    args = ap.parse_args()
     rows = j.read_rows(SHADOW)
     added = sync(rows)
-    changed = evaluate(rows, load_config())
+    changed = evaluate(rows, load_config(), args.all)
     write_rows(rows)
     status = pd.Series([r["status"] for r in rows], dtype=str)
     print(f"[shadow] {added} kandidat baru, {changed} berubah status, total {len(rows)}: {int(status.isin(j.DONE).sum())} selesai, "

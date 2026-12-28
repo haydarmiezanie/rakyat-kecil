@@ -200,6 +200,8 @@ Sonnet 5.6 effort low sudah cukup untuk workflow ini. Di ujian ketelitian, skorn
 - Data yfinance gratis: tertunda, kadang tidak lengkap, dan tidak ada foreign flow / broker summary.
 - Evaluasi memakai candle harian, jadi urutan intraday tidak diketahui. Kalau SL & TP kena di hari yang sama,
   dihitung rugi (konservatif). Exit hanya di TP1.
+- Pick yang dibuat saat bursa buka dihitung dari harga 5 menit sesudah analisis. Yahoo hanya menyimpannya sekitar 60 hari,
+  jadi jalankan `/evaluate` sebelum itu. Harga hari ini baru dihitung sesudah 16:30 WIB.
 - Berita bergantung pada hasil web search; sering tidak ada berita spesifik emiten.
 - Analisis otomatis, bukan nasihat investasi.
 
