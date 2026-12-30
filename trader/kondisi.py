@@ -25,7 +25,7 @@ import yfinance as yf
 
 import limits as lim
 from common import LOT_SIZE, build_plan, load_config, technical_score, technicals
-from journal import frame, load_rest_of_day, pick_bars, read_rows, simulate, to_frame
+from journal import frame, last_finished_day, load_rest_of_day, pick_bars, read_rows, simulate, to_frame
 from real import read_trades, record_many, replay, rp
 
 warnings.filterwarnings("ignore")
@@ -94,6 +94,9 @@ def status_posisi(row: dict, df: pd.DataFrame, cfg: dict, sisa_hari: pd.DataFram
     if s["status"] == "filled":
         ke = int((bars.index >= pd.Timestamp(s["fill_date"])).sum())
         return {"kode": "jalan", "teks": f"hari ke-{ke} dari {n} (terisi {s['fill_date']} menurut jurnal), sisa {n - ke} hari bursa"}
+    if s["status"] == "expired" and pd.Timestamp(s["exit_date"]) > last_finished_day():  # SL/TP1 hari ini tetap dilaporkan di bawah
+        return {"kode": "terakhir", "teks": f"hari ke-{n} dari {n} (terisi {s['fill_date']} menurut jurnal), HARI TERAKHIR: "
+                                            "kalau SL/TP1 belum kena, keluar sebelum pre-closing (15:45)"}
     kode, apa = {"loss": ("sl", "SL SUDAH KENA"), "win": ("tp1", "TP1 SUDAH KENA"), "expired": ("waktu", "BATAS WAKTU SUDAH LEWAT")}[s["status"]]
     return {"kode": kode, "teks": f"{apa} pada {s['exit_date']}; menurut rencana seharusnya sudah keluar"}
 

@@ -1,7 +1,10 @@
 """Cek kas & posisi sebelum analisis. Semua file ditulis ke tmp_path, tanpa unduh data."""
+from datetime import datetime
+
 import pandas as pd
 import pytest
 
+import journal
 import kondisi as kd
 import real
 
@@ -97,8 +100,34 @@ def test_level_that_was_hit_is_reported_even_if_user_still_holds(hari_dua, kode)
     assert s["kode"] == kode and "2027-03-02" in s["teks"]
 
 
-def test_time_limit_that_passed_is_reported():
+def test_time_limit_that_passed_is_reported(monkeypatch):
+    jam(monkeypatch, "2027-03-08T09:32:00")
     assert kd.status_posisi(plan_row(), bars((402, 405, 396, 400), *[(400, 410, 398, 405)] * 5), CFG)["kode"] == "waktu"
+
+
+def jam(monkeypatch, teks):
+    monkeypatch.setattr(journal, "now_wib", lambda: datetime.fromisoformat(teks + "+07:00"))
+
+
+LIMA_HARI = [(402, 405, 396, 400), *[(400, 410, 398, 405)] * 4]  # terisi 1 Mar, hari ke-5 = 5 Mar
+
+
+def test_last_day_is_not_over_while_the_market_is_open(monkeypatch):
+    jam(monkeypatch, "2027-03-05T09:32:00")
+    s = kd.status_posisi(plan_row(), bars(*LIMA_HARI), CFG)
+    assert s["kode"] == "terakhir" and "hari ke-5 dari 5" in s["teks"] and "15:45" in s["teks"] and "LEWAT" not in s["teks"]
+
+
+def test_last_day_is_over_once_its_data_is_final(monkeypatch):
+    jam(monkeypatch, "2027-03-05T16:30:00")
+    assert kd.status_posisi(plan_row(), bars(*LIMA_HARI), CFG)["kode"] == "waktu"
+
+
+@pytest.mark.parametrize("hari_ini,kode", [((390, 395, 378, 382), "sl"), ((430, 445, 428, 441), "tp1")])
+def test_level_hit_today_is_reported_without_waiting_for_the_close(monkeypatch, hari_ini, kode):
+    jam(monkeypatch, "2027-03-05T09:32:00")
+    s = kd.status_posisi(plan_row(), bars(*LIMA_HARI[:4], hari_ini), CFG)
+    assert s["kode"] == kode and "2027-03-05" in s["teks"]
 
 
 def test_position_from_a_pick_made_in_session_counts_that_day():
