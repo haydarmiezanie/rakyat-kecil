@@ -166,7 +166,7 @@ def main() -> None:
     out_file = out_dir / f"{datetime.now():%Y-%m-%d}_{args.mode}.json"
     out_file.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"[analyze] saved {out_file}", file=sys.stderr)
-    print(json.dumps(result, indent=1, ensure_ascii=False))
+    print(json.dumps(result, separators=(",", ":"), ensure_ascii=False))  # rapat supaya hemat token; file run tetap rapi
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ Sejak 2026-12-23 semua kandidat juga dicatat di jurnal bayangan (`trader/shadow.
 Sejak 2026-12-25 kas dan posisi user ditanyakan di awal (`trader/kondisi.py`). Aturan seleksi dan jurnal tidak berubah.
 Sejak 2026-12-28 pick yang dibuat saat bursa buka dihitung mulai sisa hari itu (harga 5 menit sesudah analisis), dan hari itu
 adalah hari antre ke-1. Hari yang belum selesai tidak dihitung, jadi jalankan `evaluate` sesudah 16:30 WIB.
+Sejak 2026-12-31 berita dan skor semua kandidat disimpan di `data/berita/` sebelum memilih. Aturan seleksi dan jurnal tidak berubah.
 
 ## Aturan keras
 
@@ -113,6 +114,19 @@ Untuk berita yang paling menentukan skor, salin **satu kalimat persis** dari sum
 parafrase), beserta link dan tanggal terbitnya. Kalimat itu disimpan di jurnal sebagai bukti.
 Kalau kalimatnya tidak bisa ditemukan persis di sumber, berita itu jangan dipakai untuk skor.
 Kandidat tanpa berita relevan diberi skor 0 dan kolom kutipan dikosongkan.
+
+**Sebelum memilih**, simpan hasil langkah 2 dan 3 ke `data/berita/<tanggal>_MODE.md` (buat foldernya kalau belum ada).
+Isinya semua kandidat, ditambah saham yang dipegang user (tanpa skor kalau bukan kandidat):
+```
+# Berita <tanggal> MODE
+Bias market: risk-on | netral | risk-off
+- <poin konteks> [sumber](link), <tanggal>
+
+## TICKER: +1
+<alasan satu kalimat; tulis red flag dan event di periode pegang beserta tanggalnya>
+> <kalimat persis dari sumber> [sumber](link), <tanggal>
+```
+Langkah 4 memakai skor dari file ini. Kalau sesi terputus, lanjutkan dari sini, jangan mencari ulang dari awal.
 
 ### 4. Seleksi
 - `final_score = quant_score + 5 × sentiment`
